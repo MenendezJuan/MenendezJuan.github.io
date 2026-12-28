@@ -107,5 +107,27 @@ function robot(i, j, x, y) {
   if (caja(e, y, 0.115, 0.925, 0.075, 0.03, 0.025)) return '#ffcf5c';
   return y > 0.955 && y < 0.985 && azar(i, j) > 0.35 && e < 0.36 ? '#574591' : null;
 }
-raiz.Puntos = { azar, ciudad, iceberg, gato, robot };
+// Cómo se entrena una IA: datos, personas, control y modelo, en ronda.
+function circuito(i, j, x, y) {
+  const dx = x - 0.5, dy = y - 0.5, d = Math.hypot(dx, dy);
+  const nodos = [[0.5, 0.16, '#e8743b'], [0.84, 0.5, '#8359c4'], [0.5, 0.84, '#e2587a'], [0.16, 0.5, '#1f7a68']];
+  for (let k = 0; k < 4; k++) {
+    const [cx, cy, c] = nodos[k], u = (x - cx) / 0.125, v = (y - cy) / 0.125, q = Math.hypot(u, v), e = Math.abs(u);
+    if (q > 1.18) continue;
+    if (q > 1) return null;
+    const dibujo = [
+      e < 0.5 && (Math.abs(v + 0.42) < 0.15 || Math.abs(v) < 0.15 || Math.abs(v - 0.42) < 0.15),
+      elipse(u, v, 0, -0.3, 0.27, 0.27) || (v > 0.08 && v < 0.6 && elipse(u, v, 0, 0.6, 0.52, 0.5)),
+      Math.abs(u + v - 0.02) < 0.2 && u > -0.12 && u < 0.62 && v < 0.35 || Math.abs(v - u - 0.38) < 0.2 && u > -0.6 && u <= 0.02,
+      Math.max(e, Math.abs(v)) < 0.42 && !(Math.max(e, Math.abs(v)) < 0.17) || (Math.max(e, Math.abs(v)) < 0.64 && (Math.abs(e - 0.24) < 0.08 || Math.abs(Math.abs(v) - 0.24) < 0.08)),
+    ][k];
+    return dibujo ? '#fff6dd' : c;
+  }
+  // Flechas en el sentido de las agujas del reloj.
+  const g = ((Math.atan2(dy, dx) * 180 / Math.PI + 450) % 90), punta = g > 44 && g < 62;
+  const ancho = punta ? 0.062 * (62 - g) / 18 : 0.017;
+  if (Math.abs(d - 0.34) < ancho && !(g >= 62 && g < 65)) return '#3b2a5c';
+  return null;
+}
+raiz.Puntos = { azar, ciudad, iceberg, gato, robot, circuito, poligono, extra: {} };
 })(typeof window === 'undefined' ? globalThis : window);

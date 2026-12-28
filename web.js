@@ -1,10 +1,12 @@
 // Una sola nube de puntos que cambia de forma mientras bajás.
 {
-const { azar, ciudad, iceberg, gato, robot } = window.Puntos, R = window.RETRATO;
-const cv = document.getElementById('lienzo'), ctx = cv.getContext('2d'), etiqueta = document.getElementById('etiqueta');
+const { azar, ciudad, iceberg, gato, robot, circuito, extra } = window.Puntos, R = window.RETRATO;
+const cv = document.getElementById('lienzo'), ctx = cv.getContext('2d'), etiqueta = document.getElementById('etiqueta'), vuelta = document.getElementById('vuelta');
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 const secciones = [...document.querySelectorAll('main section')], textos = secciones.map(s => s.querySelector('.texto'));
-const FONDOS = [[253, 243, 225], [255, 226, 205], [211, 234, 244], [255, 239, 205], [255, 224, 168], [64, 48, 107], [15, 22, 54]];
+const ids = secciones.map(s => s.id), YO = ids.indexOf('yo'), GATO = ids.indexOf('gato'), VUELTA = ids.indexOf('datos');
+const COLOR = { inicio: [253, 243, 225], yo: [255, 226, 205], sistemas: [211, 234, 244], ruido: [255, 239, 205], gato: [255, 224, 168], datos: [226, 240, 222], agente: [64, 48, 107], contacto: [15, 22, 54] };
+const FONDOS = ids.map(i => COLOR[i] || extra[i].color);
 let W = 0, H = 0, N = 0, escenas = [], colores = [], indice = new Map(), cubos = [], marco = null;
 let topes = [], intro = quieto.matches ? 1 : 0, inicio = 0, raton = { x: 0, y: 0, f: 0, meta: 0 }, pedido = 0, suelto = () => 1;
 
@@ -38,10 +40,12 @@ function preparar() {
   const retrato = (i, j) => Math.hypot(i + .5 - R.n / 2, j + .5 - R.n / 2) < R.n / 2 ? R.colores[R.datos.charCodeAt(j * R.n + i) - 48] : null;
   const n = Math.round(lado / (chico ? 5.6 : 8.4)), felino = figura(gato, n);
   const ruido = felino.map(([, , c, s], k) => [ox + azar(k, 1) * lado, oy + azar(k, 2) * lado, c, s * (.4 + azar(k, 3) * .7), 0]);
-  const listas = [paisaje(false), figura(retrato, R.n), figura(iceberg, n), ruido, felino, figura(robot, n), paisaje(true)];
+  const DIBUJOS = { inicio: () => paisaje(false), yo: () => figura(retrato, R.n), sistemas: () => figura(iceberg, n), ruido: () => ruido, gato: () => felino, datos: () => figura(circuito, n), agente: () => figura(robot, n), contacto: () => paisaje(true) };
+  const listas = ids.map(i => DIBUJOS[i] ? DIBUJOS[i]() : figura(extra[i].dibujo, Math.round(n * extra[i].detalle)));
   // La cara queda quieta cuando pasa el mouse; se mueve lo de alrededor.
   suelto = (x, y) => suave((Math.hypot(((x - ox) / lado - .455) / .19, ((y - oy) / lado - .40) / .25) - 1) / .35);
   marco = { x: ox + lado * .01, y: oy + lado * .01 };
+  vuelta.style.cssText = `left:${ox}px;top:${oy}px;width:${lado}px;height:${lado}px`;
   N = Math.max(...listas.map(l => l.length));
   escenas = listas.map((l, q) => {
     // Ordenados por franjas: los puntos viajan juntos y no en desorden.
@@ -50,7 +54,7 @@ function preparar() {
     let previo = -1;
     for (let k = 0; k < N; k++) {
       const m = Math.floor(k * l.length / N), p = l[m];
-      o.x[k] = p[0]; o.y[k] = p[1]; o.c[k] = p[2]; o.r[k] = m === previo ? 0 : p[3]; o.n[k] = p[4]; o.s[k] = q === 1 ? suelto(p[0], p[1]) : 1; previo = m;
+      o.x[k] = p[0]; o.y[k] = p[1]; o.c[k] = p[2]; o.r[k] = m === previo ? 0 : p[3]; o.n[k] = p[4]; o.s[k] = q === YO ? suelto(p[0], p[1]) : 1; previo = m;
     }
     return o;
   });
@@ -74,12 +78,14 @@ function dibujar(ahora) {
   document.body.style.backgroundColor = `rgb(${fondo})`;
   ctx.clearRect(0, 0, W, H);
   textos.forEach((d, k) => { d.style.opacity = k === q ? 1 - suave(t * 2.2) : k === q + 1 ? suave(t * 2.2 - 1.2) : 0; d.style.visibility = d.style.opacity === '0' ? 'hidden' : 'visible'; });
-  const enGato = q === 4 ? 1 - suave(t * 4) : q === 3 ? suave(t * 4 - 3) : 0;
+  const visible = k => q === k ? 1 - suave(t * 4) : q === k - 1 ? suave(t * 4 - 3) : 0, enGato = visible(GATO);
+  vuelta.style.opacity = visible(VUELTA);
   etiqueta.style.opacity = enGato; etiqueta.style.transform = `translate(${marco.x}px,${marco.y}px) translateY(-100%)`;
   // La ciudad entra a medio armar y se completa con el primer scroll.
   const armado = q === 0 ? intro * .62 + Math.min(1, y / (alto * .4)) * .75 : 9;
   const a = escenas[q], b = escenas[q + 1], fuerza = quieto.matches ? 0 : raton.f;
-  const cara = q === 1 ? 1 - suave(t * 2) : q === 0 ? suave(t * 2 - 1) : 0, radio = 95 + cara * (125 + 125 * (1 - suelto(raton.x, raton.y)));
+  const cara = q === YO ? 1 - suave(t * 2) : q === YO - 1 ? suave(t * 2 - 1) : 0, base = W <= 760 ? 110 : 170;
+  const radio = base + cara * (50 + 125 * (1 - suelto(raton.x, raton.y)));
   for (const c of cubos) c.length = 0;
   for (let k = 0; k < N; k++) {
     const r1 = azar(k, 5), v = (t - r1 * .38) / .62, u = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
@@ -90,7 +96,7 @@ function dibujar(ahora) {
     let px = a.x[k] + (b.x[k] - a.x[k]) * u + onda * 110, py = a.y[k] + (b.y[k] - a.y[k]) * u - Math.abs(onda) * 170;
     if (fuerza > .01) {
       const dx = px - raton.x, dy = py - raton.y, d = Math.hypot(dx, dy);
-      if (d < radio && d > .01) { const e = (1 - d / radio) ** 2 * (46 + cara * 90) * (.35 + azar(k, 7) * 1.3) * fuerza * (a.s[k] + (b.s[k] - a.s[k]) * u); px += dx / d * e; py += dy / d * e; }
+      if (d < radio && d > .01) { const e = (1 - d / radio) ** 2 * (base * .68 + cara * 20) * (.35 + azar(k, 7) * 1.3) * fuerza * (a.s[k] + (b.s[k] - a.s[k]) * u); px += dx / d * e; py += dy / d * e; }
     }
     cubos[u < .5 ? a.c[k] : b.c[k]].push(px, py, r);
   }
@@ -106,6 +112,9 @@ function pedir() { if (!pedido) pedido = requestAnimationFrame(dibujar); }
 
 addEventListener('scroll', pedir, { passive: true });
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { raton.x = e.clientX; raton.y = e.clientY; raton.meta = 1; pedir(); } }, { passive: true });
+// En el celular, tocar un dibujo también lo dispersa.
+addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { raton.x = e.clientX; raton.y = e.clientY; raton.meta = 1; pedir(); } }, { passive: true });
+for (const fin of ['pointerup', 'pointercancel']) addEventListener(fin, e => { if (e.pointerType !== 'mouse') { raton.meta = 0; pedir(); } }, { passive: true });
 document.documentElement.addEventListener('pointerleave', () => { raton.meta = 0; pedir(); });
 quieto.addEventListener('change', pedir);
 let ancho = 0, espera = 0;
